@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Noir Social authenticated user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "preferredTheme": { "type": "string", "enum": ["SYSTEM", "DARK", "LIGHT"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "hapticsEnabled": { "type": "boolean" },
+        "analyticsWindowDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "preferredTheme", "notificationsEnabled", "hapticsEnabled", "analyticsWindowDays", "createdAt", "updatedAt"]
+    },
+    "ConnectedAccount": {
+      "title": "ConnectedAccount",
+      "description": "Official TikTok or Instagram connected account state and authorized profile metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "connectionStatus": { "type": "string", "enum": ["DISCONNECTED", "CONFIG_REQUIRED", "OAUTH_READY", "CONNECTED", "EXPIRED", "REVOKED"] },
+        "externalAccountId": { "type": "string" },
+        "handle": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["CREATOR", "BUSINESS", "PERSONAL", "UNSPECIFIED"] },
+        "followerCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "mediaCount": { "type": "integer" },
+        "lastError": { "type": "string" },
+        "lastSyncedEpochMs": { "type": "integer" },
+        "tokenExpiresEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "connectionStatus", "handle", "displayName", "accountType", "followerCount", "followingCount", "mediaCount", "createdAt", "updatedAt"]
+    },
+    "OAuthTokenRecord": {
+      "title": "OAuthTokenRecord",
+      "description": "Non-secret OAuth token lifecycle metadata referencing backend-managed tokens.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "tokenState": { "type": "string", "enum": ["NOT_AUTHORIZED", "PENDING_EXCHANGE", "ACTIVE_BACKEND", "EXPIRED", "REVOKED"] },
+        "backendManaged": { "type": "boolean" },
+        "refreshSupported": { "type": "boolean" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "scopeSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "platform", "tokenState", "backendManaged", "refreshSupported", "expiresAtEpochMs", "scopeSummary", "createdAt", "updatedAt"]
+    },
+    "PlatformPermission": {
+      "title": "PlatformPermission",
+      "description": "Capability and official OAuth scope readiness record per platform.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "scopeName": { "type": "string" },
+        "capabilityName": { "type": "string" },
+        "status": { "type": "string", "enum": ["GRANTED", "MISSING", "PENDING_REVIEW", "EXPIRED", "UNAVAILABLE"] },
+        "requiresAppReview": { "type": "boolean" },
+        "requiresBusinessVerification": { "type": "boolean" },
+        "rationale": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "scopeName", "capabilityName", "status", "requiresAppReview", "requiresBusinessVerification", "rationale", "createdAt", "updatedAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Owned media item retrieved from an authorized official platform API.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "externalPostId": { "type": "string" },
+        "permalink": { "type": "string" },
+        "caption": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO", "CAROUSEL", "REEL"] },
+        "thumbnailUrl": { "type": "string" },
+        "publishedAtIso": { "type": "string" },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "shareCount": { "type": "integer" },
+        "viewCount": { "type": "integer" },
+        "reachCount": { "type": "integer" },
+        "metricsAvailable": { "type": "boolean" },
+        "syncSource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "externalPostId", "caption", "mediaType", "likeCount", "commentCount", "shareCount", "viewCount", "reachCount", "metricsAvailable", "syncSource", "createdAt", "updatedAt"]
+    },
+    "PostDraft": {
+      "title": "PostDraft",
+      "description": "Unified publishing studio draft with per-platform captions and compliance settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "captionTikTok": { "type": "string" },
+        "captionInstagram": { "type": "string" },
+        "hashtags": { "type": "string" },
+        "targetPlatforms": { "type": "array" },
+        "mediaUri": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO", "CAROUSEL", "NONE"] },
+        "mediaMimeType": { "type": "string" },
+        "mediaDurationMs": { "type": "integer" },
+        "mediaSizeBytes": { "type": "integer" },
+        "tiktokPrivacy": { "type": "string", "enum": ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"] },
+        "allowComments": { "type": "boolean" },
+        "allowDuet": { "type": "boolean" },
+        "allowStitch": { "type": "boolean" },
+        "shareToFeed": { "type": "boolean" },
+        "publishAsReel": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DRAFT", "SCHEDULED", "PUBLISHING", "PARTIAL", "PUBLISHED", "FAILED"] },
+        "scheduledForEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "captionTikTok", "captionInstagram", "hashtags", "targetPlatforms", "mediaType", "tiktokPrivacy", "allowComments", "allowDuet", "allowStitch", "shareToFeed", "publishAsReel", "status", "createdAt", "updatedAt"]
+    },
+    "PublishingJob": {
+      "title": "PublishingJob",
+      "description": "Idempotent cross-platform publishing job coordinating independent platform results.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "draftId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "targetPlatforms": { "type": "array" },
+        "overallStatus": { "type": "string", "enum": ["QUEUED", "IN_PROGRESS", "COMPLETED", "PARTIAL_FAILURE", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "draftId", "idempotencyKey", "targetPlatforms", "overallStatus", "createdAt", "updatedAt"]
+    },
+    "PublishingResult": {
+      "title": "PublishingResult",
+      "description": "Per-platform independent publishing status and failure recovery record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "jobId": { "type": "string" },
+        "draftId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "status": { "type": "string", "enum": ["PENDING", "UPLOADING", "PROCESSING", "PUBLISHED", "FAILED", "BLOCKED_MISSING_SCOPE"] },
+        "progressPercent": { "type": "integer" },
+        "externalPostId": { "type": "string" },
+        "permalink": { "type": "string" },
+        "errorCode": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "jobId", "draftId", "platform", "status", "progressPercent", "retryCount", "createdAt", "updatedAt"]
+    },
+    "SocialComment": {
+      "title": "SocialComment",
+      "description": "Authorized comment retrieved on owned media.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "externalCommentId": { "type": "string" },
+        "postExternalId": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "text": { "type": "string" },
+        "timestampIso": { "type": "string" },
+        "canReply": { "type": "boolean" },
+        "replied": { "type": "boolean" },
+        "replyText": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "externalCommentId", "postExternalId", "authorHandle", "text", "canReply", "replied", "hidden", "createdAt", "updatedAt"]
+    },
+    "InboxConversation": {
+      "title": "InboxConversation",
+      "description": "Authorized Instagram Professional Messaging conversation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["INSTAGRAM", "TIKTOK"] },
+        "externalThreadId": { "type": "string" },
+        "participantHandle": { "type": "string" },
+        "participantName": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "unreadCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "lastMessageAtIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "externalThreadId", "participantHandle", "participantName", "lastMessagePreview", "unreadCount", "status", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Publishing, permission, webhook, and system readiness notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM", "SYSTEM"] },
+        "category": { "type": "string", "enum": ["PUBLISHING", "PERMISSION", "ENGAGEMENT", "SYSTEM"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "read": { "type": "boolean" },
+        "actionRoute": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "category", "title", "body", "read", "createdAt", "updatedAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Official platform insight snapshot for daily, weekly, or monthly reporting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM", "COMBINED"] },
+        "period": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY"] },
+        "dateLabel": { "type": "string" },
+        "followers": { "type": "integer" },
+        "reach": { "type": "integer" },
+        "impressions": { "type": "integer" },
+        "views": { "type": "integer" },
+        "engagement": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "postsCount": { "type": "integer" },
+        "dataAvailable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "period", "dateLabel", "followers", "reach", "impressions", "views", "engagement", "commentsCount", "postsCount", "dataAvailable", "createdAt", "updatedAt"]
+    },
+    "MediaFileItem": {
+      "title": "MediaFileItem",
+      "description": "Reusable on-device media reference picked via Android Photo Picker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localUri": { "type": "string" },
+        "displayName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO"] },
+        "sizeBytes": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "tag": { "type": "string" },
+        "reusedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "localUri", "displayName", "mimeType", "mediaType", "sizeBytes", "durationMs", "width", "height", "reusedCount", "createdAt", "updatedAt"]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "Scheduled publishing queue entry for content calendar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "draftId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "INSTAGRAM"] },
+        "caption": { "type": "string" },
+        "mediaUri": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO", "CAROUSEL", "NONE"] },
+        "scheduledForEpochMs": { "type": "integer" },
+        "executionMode": { "type": "string", "enum": ["BACKEND_TRIGGER", "REMINDER_ONLY"] },
+        "status": { "type": "string", "enum": ["SCHEDULED", "EXECUTED", "CANCELLED", "BLOCKED"] },
+        "statusNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "draftId", "platform", "caption", "mediaType", "scheduledForEpochMs", "executionMode", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account profile and app preferences."
+    },
+    "/users/{userId}/connected_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ConnectedAccount" },
+      "description": "Official TikTok and Instagram account connection profiles."
+    },
+    "/users/{userId}/oauth_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/OAuthTokenRecord" },
+      "description": "Non-secret OAuth token lifecycle metadata."
+    },
+    "/users/{userId}/permissions/{permissionId}": {
+      "schema": { "$ref": "#/entities/PlatformPermission" },
+      "description": "Per-scope API approval and capability status."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "Owned media items synced from official platform APIs."
+    },
+    "/users/{userId}/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/PostDraft" },
+      "description": "Unified publishing studio drafts."
+    },
+    "/users/{userId}/publishing_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/PublishingJob" },
+      "description": "Idempotent cross-platform publishing jobs."
+    },
+    "/users/{userId}/publishing_results/{resultId}": {
+      "schema": { "$ref": "#/entities/PublishingResult" },
+      "description": "Independent per-platform publishing results."
+    },
+    "/users/{userId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/SocialComment" },
+      "description": "Comments on eligible owned posts."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/InboxConversation" },
+      "description": "Authorized messaging conversation summaries."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications for publishing, permissions, and engagement."
+    },
+    "/users/{userId}/analytics_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Official analytics snapshots per platform and time window."
+    },
+    "/users/{userId}/media_files/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaFileItem" },
+      "description": "On-device media library metadata for reuse across platforms."
+    },
+    "/users/{userId}/scheduled_posts/{scheduledId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "Content calendar scheduled publishing entries."
+    }
+  }
+}

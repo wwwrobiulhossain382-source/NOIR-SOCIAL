@@ -1,0 +1,472 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCreateTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidUpdateTimestamps(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidPlatform(p) {
+      return p in ['TIKTOK', 'INSTAGRAM'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.preferredTheme in ['SYSTEM', 'DARK', 'LIGHT'] &&
+             data.notificationsEnabled is bool &&
+             data.hapticsEnabled is bool &&
+             data.analyticsWindowDays is int && data.analyticsWindowDays >= 7 && data.analyticsWindowDays <= 90 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500));
+    }
+
+    function isValidConnectedAccount(data, userId) {
+      return data.userId == userId &&
+             isValidPlatform(data.platform) &&
+             data.connectionStatus in ['DISCONNECTED', 'CONFIG_REQUIRED', 'OAUTH_READY', 'CONNECTED', 'EXPIRED', 'REVOKED'] &&
+             data.handle is string && data.handle.size() <= 64 &&
+             data.displayName is string && data.displayName.size() <= 80 &&
+             data.accountType in ['CREATOR', 'BUSINESS', 'PERSONAL', 'UNSPECIFIED'] &&
+             data.followerCount is int && data.followerCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.mediaCount is int && data.mediaCount >= 0 &&
+             (!('externalAccountId' in data) || (data.externalAccountId is string && data.externalAccountId.size() <= 128)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
+             (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 400)) &&
+             (!('lastSyncedEpochMs' in data) || (data.lastSyncedEpochMs is int && data.lastSyncedEpochMs >= 0)) &&
+             (!('tokenExpiresEpochMs' in data) || (data.tokenExpiresEpochMs is int && data.tokenExpiresEpochMs >= 0));
+    }
+
+    function isValidOAuthTokenRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.accountId) &&
+             isValidPlatform(data.platform) &&
+             data.tokenState in ['NOT_AUTHORIZED', 'PENDING_EXCHANGE', 'ACTIVE_BACKEND', 'EXPIRED', 'REVOKED'] &&
+             data.backendManaged is bool &&
+             data.refreshSupported is bool &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0 &&
+             data.scopeSummary is string && data.scopeSummary.size() <= 500;
+    }
+
+    function isValidPlatformPermission(data, userId) {
+      return data.userId == userId &&
+             isValidPlatform(data.platform) &&
+             data.scopeName is string && data.scopeName.size() >= 1 && data.scopeName.size() <= 80 &&
+             data.capabilityName is string && data.capabilityName.size() >= 1 && data.capabilityName.size() <= 100 &&
+             data.status in ['GRANTED', 'MISSING', 'PENDING_REVIEW', 'EXPIRED', 'UNAVAILABLE'] &&
+             data.requiresAppReview is bool &&
+             data.requiresBusinessVerification is bool &&
+             data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 400;
+    }
+
+    function isValidSocialPost(data, userId) {
+      return data.userId == userId &&
+             isValidPlatform(data.platform) &&
+             data.externalPostId is string && data.externalPostId.size() >= 1 && data.externalPostId.size() <= 128 &&
+             data.caption is string && data.caption.size() <= 2200 &&
+             data.mediaType in ['IMAGE', 'VIDEO', 'CAROUSEL', 'REEL'] &&
+             data.likeCount is int && data.likeCount >= 0 &&
+             data.commentCount is int && data.commentCount >= 0 &&
+             data.shareCount is int && data.shareCount >= 0 &&
+             data.viewCount is int && data.viewCount >= 0 &&
+             data.reachCount is int && data.reachCount >= 0 &&
+             data.metricsAvailable is bool &&
+             data.syncSource is string && data.syncSource.size() >= 1 && data.syncSource.size() <= 64 &&
+             (!('permalink' in data) || (data.permalink is string && data.permalink.size() <= 500)) &&
+             (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500)) &&
+             (!('publishedAtIso' in data) || (data.publishedAtIso is string && data.publishedAtIso.size() <= 64));
+    }
+
+    function isValidPostDraft(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.captionTikTok is string && data.captionTikTok.size() <= 2200 &&
+             data.captionInstagram is string && data.captionInstagram.size() <= 2200 &&
+             data.hashtags is string && data.hashtags.size() <= 500 &&
+             data.targetPlatforms is list && data.targetPlatforms.size() >= 1 && data.targetPlatforms.size() <= 2 &&
+             data.targetPlatforms[0] in ['TIKTOK', 'INSTAGRAM'] &&
+             data.mediaType in ['IMAGE', 'VIDEO', 'CAROUSEL', 'NONE'] &&
+             data.tiktokPrivacy in ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'] &&
+             data.allowComments is bool &&
+             data.allowDuet is bool &&
+             data.allowStitch is bool &&
+             data.shareToFeed is bool &&
+             data.publishAsReel is bool &&
+             data.status in ['DRAFT', 'SCHEDULED', 'PUBLISHING', 'PARTIAL', 'PUBLISHED', 'FAILED'] &&
+             (!('mediaUri' in data) || (data.mediaUri is string && data.mediaUri.size() <= 600)) &&
+             (!('mediaMimeType' in data) || (data.mediaMimeType is string && data.mediaMimeType.size() <= 100)) &&
+             (!('mediaDurationMs' in data) || (data.mediaDurationMs is int && data.mediaDurationMs >= 0)) &&
+             (!('mediaSizeBytes' in data) || (data.mediaSizeBytes is int && data.mediaSizeBytes >= 0)) &&
+             (!('scheduledForEpochMs' in data) || (data.scheduledForEpochMs is int && data.scheduledForEpochMs >= 0));
+    }
+
+    function isValidPublishingJob(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.draftId) &&
+             data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128 &&
+             data.targetPlatforms is list && data.targetPlatforms.size() >= 1 && data.targetPlatforms.size() <= 2 &&
+             data.targetPlatforms[0] in ['TIKTOK', 'INSTAGRAM'] &&
+             data.overallStatus in ['QUEUED', 'IN_PROGRESS', 'COMPLETED', 'PARTIAL_FAILURE', 'FAILED'];
+    }
+
+    function isValidPublishingResult(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.jobId) &&
+             isValidId(data.draftId) &&
+             isValidPlatform(data.platform) &&
+             data.status in ['PENDING', 'UPLOADING', 'PROCESSING', 'PUBLISHED', 'FAILED', 'BLOCKED_MISSING_SCOPE'] &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 10 &&
+             (!('externalPostId' in data) || (data.externalPostId is string && data.externalPostId.size() <= 128)) &&
+             (!('permalink' in data) || (data.permalink is string && data.permalink.size() <= 500)) &&
+             (!('errorCode' in data) || (data.errorCode is string && data.errorCode.size() <= 80)) &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500));
+    }
+
+    function isValidSocialComment(data, userId) {
+      return data.userId == userId &&
+             isValidPlatform(data.platform) &&
+             data.externalCommentId is string && data.externalCommentId.size() >= 1 && data.externalCommentId.size() <= 128 &&
+             data.postExternalId is string && data.postExternalId.size() >= 1 && data.postExternalId.size() <= 128 &&
+             data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 80 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.canReply is bool &&
+             data.replied is bool &&
+             data.hidden is bool &&
+             (!('replyText' in data) || (data.replyText is string && data.replyText.size() <= 1000)) &&
+             (!('timestampIso' in data) || (data.timestampIso is string && data.timestampIso.size() <= 64));
+    }
+
+    function isValidInboxConversation(data, userId) {
+      return data.userId == userId &&
+             isValidPlatform(data.platform) &&
+             data.externalThreadId is string && data.externalThreadId.size() >= 1 && data.externalThreadId.size() <= 128 &&
+             data.participantHandle is string && data.participantHandle.size() >= 1 && data.participantHandle.size() <= 80 &&
+             data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 100 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 500 &&
+             data.unreadCount is int && data.unreadCount >= 0 &&
+             data.status in ['ACTIVE', 'ARCHIVED'] &&
+             (!('lastMessageAtIso' in data) || (data.lastMessageAtIso is string && data.lastMessageAtIso.size() <= 64));
+    }
+
+    function isValidAppNotification(data, userId) {
+      return data.userId == userId &&
+             data.platform in ['TIKTOK', 'INSTAGRAM', 'SYSTEM'] &&
+             data.category in ['PUBLISHING', 'PERMISSION', 'ENGAGEMENT', 'SYSTEM'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.read is bool &&
+             (!('actionRoute' in data) || (data.actionRoute is string && data.actionRoute.size() <= 100));
+    }
+
+    function isValidAnalyticsSnapshot(data, userId) {
+      return data.userId == userId &&
+             data.platform in ['TIKTOK', 'INSTAGRAM', 'COMBINED'] &&
+             data.period in ['DAILY', 'WEEKLY', 'MONTHLY'] &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 32 &&
+             data.followers is int && data.followers >= 0 &&
+             data.reach is int && data.reach >= 0 &&
+             data.impressions is int && data.impressions >= 0 &&
+             data.views is int && data.views >= 0 &&
+             data.engagement is int && data.engagement >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             data.postsCount is int && data.postsCount >= 0 &&
+             data.dataAvailable is bool;
+    }
+
+    function isValidMediaFileItem(data, userId) {
+      return data.userId == userId &&
+             data.localUri is string && data.localUri.size() >= 1 && data.localUri.size() <= 600 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 150 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.mediaType in ['IMAGE', 'VIDEO'] &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.width is int && data.width >= 0 &&
+             data.height is int && data.height >= 0 &&
+             data.reusedCount is int && data.reusedCount >= 0 &&
+             (!('tag' in data) || (data.tag is string && data.tag.size() <= 64));
+    }
+
+    function isValidScheduledPost(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.draftId) &&
+             isValidPlatform(data.platform) &&
+             data.caption is string && data.caption.size() <= 2200 &&
+             data.mediaType in ['IMAGE', 'VIDEO', 'CAROUSEL', 'NONE'] &&
+             data.scheduledForEpochMs is int && data.scheduledForEpochMs >= 0 &&
+             data.executionMode in ['BACKEND_TRIGGER', 'REMINDER_ONLY'] &&
+             data.status in ['SCHEDULED', 'EXECUTED', 'CANCELLED', 'BLOCKED'] &&
+             (!('mediaUri' in data) || (data.mediaUri is string && data.mediaUri.size() <= 600)) &&
+             (!('statusNote' in data) || (data.statusNote is string && data.statusNote.size() <= 300));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredTheme', 'notificationsEnabled', 'hapticsEnabled', 'analyticsWindowDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredTheme', 'notificationsEnabled', 'hapticsEnabled', 'analyticsWindowDays', 'createdAt', 'updatedAt']) &&
+                       isValidCreateTimestamps(incoming()) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUpdateTimestamps(incoming()) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'preferredTheme', 'notificationsEnabled', 'hapticsEnabled', 'analyticsWindowDays', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /connected_accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'connectionStatus', 'handle', 'displayName', 'accountType', 'followerCount', 'followingCount', 'mediaCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'connectionStatus', 'externalAccountId', 'handle', 'displayName', 'avatarUrl', 'bio', 'accountType', 'followerCount', 'followingCount', 'mediaCount', 'lastError', 'lastSyncedEpochMs', 'tokenExpiresEpochMs', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidConnectedAccount(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(accountId) &&
+                         incoming().platform == existing().platform &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidConnectedAccount(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['connectionStatus', 'externalAccountId', 'handle', 'displayName', 'avatarUrl', 'bio', 'accountType', 'followerCount', 'followingCount', 'mediaCount', 'lastError', 'lastSyncedEpochMs', 'tokenExpiresEpochMs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /oauth_tokens/{tokenId} {
+        allow get: if isOwner(userId) && isValidId(tokenId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(tokenId) &&
+                         incoming().keys().hasAll(['userId', 'accountId', 'platform', 'tokenState', 'backendManaged', 'refreshSupported', 'expiresAtEpochMs', 'scopeSummary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'accountId', 'platform', 'tokenState', 'backendManaged', 'refreshSupported', 'expiresAtEpochMs', 'scopeSummary', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidOAuthTokenRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(tokenId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().accountId == existing().accountId &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidOAuthTokenRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['tokenState', 'backendManaged', 'refreshSupported', 'expiresAtEpochMs', 'scopeSummary', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(tokenId);
+      }
+
+      match /permissions/{permissionId} {
+        allow get: if isOwner(userId) && isValidId(permissionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(permissionId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'scopeName', 'capabilityName', 'status', 'requiresAppReview', 'requiresBusinessVerification', 'rationale', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'scopeName', 'capabilityName', 'status', 'requiresAppReview', 'requiresBusinessVerification', 'rationale', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidPlatformPermission(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(permissionId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().scopeName == existing().scopeName &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidPlatformPermission(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'capabilityName', 'requiresAppReview', 'requiresBusinessVerification', 'rationale', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(permissionId);
+      }
+
+      match /posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(postId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'externalPostId', 'caption', 'mediaType', 'likeCount', 'commentCount', 'shareCount', 'viewCount', 'reachCount', 'metricsAvailable', 'syncSource', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'externalPostId', 'permalink', 'caption', 'mediaType', 'thumbnailUrl', 'publishedAtIso', 'likeCount', 'commentCount', 'shareCount', 'viewCount', 'reachCount', 'metricsAvailable', 'syncSource', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidSocialPost(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(postId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().externalPostId == existing().externalPostId &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidSocialPost(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['permalink', 'caption', 'mediaType', 'thumbnailUrl', 'publishedAtIso', 'likeCount', 'commentCount', 'shareCount', 'viewCount', 'reachCount', 'metricsAvailable', 'syncSource', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      match /drafts/{draftId} {
+        allow get: if isOwner(userId) && isValidId(draftId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(draftId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'captionTikTok', 'captionInstagram', 'hashtags', 'targetPlatforms', 'mediaType', 'tiktokPrivacy', 'allowComments', 'allowDuet', 'allowStitch', 'shareToFeed', 'publishAsReel', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'captionTikTok', 'captionInstagram', 'hashtags', 'targetPlatforms', 'mediaUri', 'mediaType', 'mediaMimeType', 'mediaDurationMs', 'mediaSizeBytes', 'tiktokPrivacy', 'allowComments', 'allowDuet', 'allowStitch', 'shareToFeed', 'publishAsReel', 'status', 'scheduledForEpochMs', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidPostDraft(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(draftId) &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidPostDraft(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'captionTikTok', 'captionInstagram', 'hashtags', 'targetPlatforms', 'mediaUri', 'mediaType', 'mediaMimeType', 'mediaDurationMs', 'mediaSizeBytes', 'tiktokPrivacy', 'allowComments', 'allowDuet', 'allowStitch', 'shareToFeed', 'publishAsReel', 'status', 'scheduledForEpochMs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(draftId);
+      }
+
+      match /publishing_jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(jobId) &&
+                         incoming().keys().hasAll(['userId', 'draftId', 'idempotencyKey', 'targetPlatforms', 'overallStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'draftId', 'idempotencyKey', 'targetPlatforms', 'overallStatus', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidPublishingJob(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(jobId) &&
+                         !(existing().overallStatus in ['COMPLETED']) &&
+                         incoming().draftId == existing().draftId &&
+                         incoming().idempotencyKey == existing().idempotencyKey &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidPublishingJob(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['overallStatus', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      match /publishing_results/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(resultId) &&
+                         incoming().keys().hasAll(['userId', 'jobId', 'draftId', 'platform', 'status', 'progressPercent', 'retryCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'jobId', 'draftId', 'platform', 'status', 'progressPercent', 'externalPostId', 'permalink', 'errorCode', 'errorMessage', 'retryCount', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidPublishingResult(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(resultId) &&
+                         !(existing().status in ['PUBLISHED']) &&
+                         incoming().jobId == existing().jobId &&
+                         incoming().draftId == existing().draftId &&
+                         incoming().platform == existing().platform &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidPublishingResult(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progressPercent', 'externalPostId', 'permalink', 'errorCode', 'errorMessage', 'retryCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+
+      match /comments/{commentId} {
+        allow get: if isOwner(userId) && isValidId(commentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(commentId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'externalCommentId', 'postExternalId', 'authorHandle', 'text', 'canReply', 'replied', 'hidden', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'externalCommentId', 'postExternalId', 'authorHandle', 'text', 'timestampIso', 'canReply', 'replied', 'replyText', 'hidden', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidSocialComment(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(commentId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().externalCommentId == existing().externalCommentId &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidSocialComment(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['replied', 'replyText', 'hidden', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(commentId);
+      }
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(conversationId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'externalThreadId', 'participantHandle', 'participantName', 'lastMessagePreview', 'unreadCount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'externalThreadId', 'participantHandle', 'participantName', 'lastMessagePreview', 'unreadCount', 'status', 'lastMessageAtIso', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidInboxConversation(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(conversationId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().externalThreadId == existing().externalThreadId &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidInboxConversation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'unreadCount', 'status', 'lastMessageAtIso', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'category', 'title', 'body', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'category', 'title', 'body', 'read', 'actionRoute', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidAppNotification(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidAppNotification(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      match /analytics_snapshots/{snapshotId} {
+        allow get: if isOwner(userId) && isValidId(snapshotId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(snapshotId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'period', 'dateLabel', 'followers', 'reach', 'impressions', 'views', 'engagement', 'commentsCount', 'postsCount', 'dataAvailable', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'period', 'dateLabel', 'followers', 'reach', 'impressions', 'views', 'engagement', 'commentsCount', 'postsCount', 'dataAvailable', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidAnalyticsSnapshot(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(snapshotId) &&
+                         incoming().platform == existing().platform &&
+                         incoming().period == existing().period &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidAnalyticsSnapshot(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateLabel', 'followers', 'reach', 'impressions', 'views', 'engagement', 'commentsCount', 'postsCount', 'dataAvailable', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(snapshotId);
+      }
+
+      match /media_files/{mediaId} {
+        allow get: if isOwner(userId) && isValidId(mediaId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(mediaId) &&
+                         incoming().keys().hasAll(['userId', 'localUri', 'displayName', 'mimeType', 'mediaType', 'sizeBytes', 'durationMs', 'width', 'height', 'reusedCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'localUri', 'displayName', 'mimeType', 'mediaType', 'sizeBytes', 'durationMs', 'width', 'height', 'tag', 'reusedCount', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidMediaFileItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(mediaId) &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidMediaFileItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'tag', 'reusedCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(mediaId);
+      }
+
+      match /scheduled_posts/{scheduledId} {
+        allow get: if isOwner(userId) && isValidId(scheduledId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(scheduledId) &&
+                         incoming().keys().hasAll(['userId', 'draftId', 'platform', 'caption', 'mediaType', 'scheduledForEpochMs', 'executionMode', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'draftId', 'platform', 'caption', 'mediaUri', 'mediaType', 'scheduledForEpochMs', 'executionMode', 'status', 'statusNote', 'createdAt', 'updatedAt']) &&
+                         isValidCreateTimestamps(incoming()) &&
+                         isValidScheduledPost(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(scheduledId) &&
+                         !(existing().status in ['EXECUTED']) &&
+                         incoming().draftId == existing().draftId &&
+                         incoming().platform == existing().platform &&
+                         isValidUpdateTimestamps(incoming()) &&
+                         isValidScheduledPost(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'mediaUri', 'mediaType', 'scheduledForEpochMs', 'executionMode', 'status', 'statusNote', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(scheduledId);
+      }
+    }
+  }
+}

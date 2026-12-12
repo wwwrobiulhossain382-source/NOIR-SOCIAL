@@ -1,0 +1,6 @@
+{
+  "name": "Noir Social",
+  "description": "Unified social media management studio for official TikTok and Instagram accounts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
